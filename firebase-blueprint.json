@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user information and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "vibeCoins": { "type": "integer", "description": "Current balance of vibe coins", "default": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "SEOAnalysis": {
+      "title": "SEO Analysis Result",
+      "description": "Stores results of SEO analysis for a specific link.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User who performed the analysis" },
+        "platform": { "type": "string", "enum": ["youtube", "instagram"] },
+        "contentType": { "type": "string", "enum": ["channel", "video"] },
+        "url": { "type": "string", "format": "uri" },
+        "niche": { "type": "string", "description": "Niche or category of content" },
+        "targetAudience": { "type": "string", "description": "Target audience description" },
+        "region": { "type": "string", "description": "Geographic area targeted" },
+        "culture": { "type": "string", "description": "Cultural context targeted" },
+        "language": { "type": "string", "description": "Primary language targeted" },
+        "competitorAnalysis": { "type": "boolean", "description": "Whether to include competitor analysis" },
+        "audienceSentiment": { "type": "boolean", "description": "Whether to include audience sentiment analysis" },
+        "analysis": { "type": "string", "description": "Markdown content of the analysis" },
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "auditData": {
+          "type": "object",
+          "properties": {
+            "metadata": { "type": "integer" },
+            "engagement": { "type": "integer" },
+            "globalReach": { "type": "integer" }
+          }
+        },
+        "suggestions": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "platform", "contentType", "url", "analysis", "score", "auditData"]
+    },
+    "UserJourney": {
+      "title": "User Mastery Journey",
+      "description": "Stores the user's personalized path from beginner to master.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "platform": { "type": "string", "enum": ["youtube", "instagram", "both"] },
+        "currentLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "master"] },
+        "roadmap": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "status": { "type": "string", "enum": ["locked", "active", "completed"] },
+              "order": { "type": "integer" }
+            }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "platform", "currentLevel", "roadmap"]
+    },
+    "Goal": {
+      "title": "SEO Goal",
+      "description": "User-defined SEO goals.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "title": { "type": "string" },
+        "targetPlatform": { "type": "string", "enum": ["youtube", "instagram", "both"] },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "status"]
+    },
+    "KeywordResearch": {
+      "title": "Keyword Research Result",
+      "description": "Stores suggested keywords for a specific niche, region, and language.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "niche": { "type": "string" },
+        "region": { "type": "string" },
+        "language": { "type": "string" },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": { "type": "string" },
+              "volume": { "type": "string", "enum": ["Low", "Medium", "High", "Very High"] },
+              "competition": { "type": "string", "enum": ["Low", "Medium", "High"] },
+              "trend": { "type": "string", "enum": ["Rising", "Stable", "Declining"] }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "niche", "region", "language", "keywords"]
+    },
+    "Competitor": {
+      "title": "Competitor Tracking",
+      "description": "Stores information about tracked competitors and their performance analysis.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User who is tracking this competitor" },
+        "platform": { "type": "string", "enum": ["youtube", "instagram"] },
+        "handle": { "type": "string", "description": "Channel name or profile handle" },
+        "url": { "type": "string", "format": "uri" },
+        "lastAnalysis": { "type": "string", "description": "Markdown content of the latest performance analysis" },
+        "strategyInsights": { "type": "array", "items": { "type": "string" }, "description": "Key content strategy takeaways" },
+        "performanceScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "platform", "handle", "url"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profile documents."
+    },
+    "/analyses/{analysisId}": {
+      "schema": "SEOAnalysis",
+      "description": "SEO analysis results."
+    },
+    "/goals/{goalId}": {
+      "schema": "Goal",
+      "description": "User goals."
+    },
+    "/keywords/{researchId}": {
+      "schema": "KeywordResearch",
+      "description": "Keyword research results."
+    },
+    "/competitors/{competitorId}": {
+      "schema": "Competitor",
+      "description": "Tracked competitors."
+    }
+  }
+}

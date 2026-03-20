@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: uid (string)
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - email: string (required, format: email)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: analyses
+    // Document ID: analysisId (string)
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - platform: string (required, enum: ["youtube", "instagram"])
+    //   - url: string (required, format: uri)
+    //   - analysis: string (required)
+    //   - suggestions: list (optional, items: string)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: goals
+    // Document ID: goalId (string)
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - title: string (required, length: 1-100)
+    //   - targetPlatform: string (required, enum: ["youtube", "instagram", "both"])
+    //   - status: string (required, enum: ["active", "completed"])
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "pabitramaity2007@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && isValidUrl(data.photoURL))) &&
+             (!('vibeCoins' in data) || (data.vibeCoins is int && data.vibeCoins >= 0));
+    }
+
+    function isValidAnalysis(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.platform in ["youtube", "instagram"] &&
+             data.contentType in ["channel", "video"] &&
+             data.url is string && isValidUrl(data.url) &&
+             data.analysis is string && data.analysis.size() < 10000 &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.auditData is map &&
+             data.auditData.metadata is int &&
+             data.auditData.engagement is int &&
+             data.auditData.globalReach is int &&
+             data.niche is string &&
+             data.targetAudience is string &&
+             data.region is string &&
+             data.culture is string &&
+             data.language is string &&
+             (!('competitorAnalysis' in data) || data.competitorAnalysis is bool) &&
+             (!('audienceSentiment' in data) || data.audienceSentiment is bool) &&
+             (!('suggestions' in data) || (data.suggestions is list && data.suggestions.size() < 20));
+    }
+
+    function isValidGoal(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.targetPlatform in ["youtube", "instagram", "both"] &&
+             data.status in ["active", "completed"];
+    }
+
+    function isValidKeywordResearch(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.niche is string && data.niche.size() > 0 &&
+             data.region is string &&
+             data.language is string &&
+             data.keywords is list && data.keywords.size() <= 10;
+    }
+
+    function isValidCompetitor(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.platform in ["youtube", "instagram"] &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() < 100 &&
+             data.url is string && isValidUrl(data.url) &&
+             (!('lastAnalysis' in data) || (data.lastAnalysis is string && data.lastAnalysis.size() < 10000)) &&
+             (!('strategyInsights' in data) || (data.strategyInsights is list && data.strategyInsights.size() < 20)) &&
+             (!('performanceScore' in data) || (data.performanceScore is int && data.performanceScore >= 0 && data.performanceScore <= 100));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && uidNotModified();
+      allow delete: if isAdmin();
+    }
+
+    function isValidJourney(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.platform in ["youtube", "instagram", "both"] &&
+             data.currentLevel in ["beginner", "intermediate", "advanced", "master"] &&
+             data.roadmap is list && data.roadmap.size() < 20;
+    }
+
+    match /journeys/{journeyId} {
+      allow read: if isOwner(resource.data.uid);
+      allow create: if isOwner(request.resource.data.uid) && isValidJourney(request.resource.data);
+      allow update: if isOwner(resource.data.uid) && isValidJourney(request.resource.data) && uidNotModified();
+      allow delete: if isOwner(resource.data.uid);
+    }
+
+    match /analyses/{analysisId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidAnalysis(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidAnalysis(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /goals/{goalId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidGoal(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidGoal(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /keywords/{researchId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidKeywordResearch(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidKeywordResearch(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /competitors/{competitorId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid && isValidCompetitor(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidCompetitor(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
